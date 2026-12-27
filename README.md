@@ -94,3 +94,9 @@ pip install git+https://github.com/YashkumarNavadiya/audacity-mcp.git
 
 ## License
 MIT — see [LICENSE](LICENSE).
+
+---
+
+*Independent community MCP server; not affiliated with Muse Group or Audacity.*
+
+<!-- mcp-name: io.github.YashkumarNavadiya/audacity-mcp -->

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.YashkumarNavadiya/audacity-mcp",
+  "title": "Audacity MCP",
+  "description": "Token-efficient MCP server for Audacity (mod-script-pipe + headless FFmpeg/SoX DSP).",
+  "repository": {
+    "url": "https://github.com/YashkumarNavadiya/audacity-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "audacity-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
