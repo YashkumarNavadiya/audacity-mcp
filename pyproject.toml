@@ -3,7 +3,7 @@ requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "audacity-mcp"
+name = "audacity-studio-mcp"
 version = "0.1.0"
 description = "Token-efficient Model Context Protocol (MCP) server for Audacity (mod-script-pipe + headless FFmpeg/SoX audio engine)"
 readme = "README.md"
@@ -21,6 +21,7 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
+audacity-studio-mcp = "audacity_mcp.server:main"
 audacity-mcp = "audacity_mcp.server:main"
 
 [tool.setuptools.packages.find]

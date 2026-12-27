@@ -29,11 +29,7 @@ A token-efficient, zero-dependency **Model Context Protocol (MCP)** server for *
   "mcpServers": {
     "audacity": {
       "command": "uvx",
-      "args": [
-        "--from",
-        "git+https://github.com/YashkumarNavadiya/audacity-mcp.git",
-        "audacity-mcp"
-      ]
+      "args": ["audacity-studio-mcp"]
     }
   }
 }
@@ -41,7 +37,7 @@ A token-efficient, zero-dependency **Model Context Protocol (MCP)** server for *
 
 ### Option 2: Install with `pip`
 ```bash
-pip install git+https://github.com/YashkumarNavadiya/audacity-mcp.git
+pip install audacity-studio-mcp
 ```
 
 ## Client Configuration Locations
