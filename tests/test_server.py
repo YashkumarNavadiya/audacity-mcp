@@ -63,3 +63,29 @@ def test_mod_script_pipe_mock(tmp_path: Path):
     assert len(res) == 1
     assert "OK" in res[0]["response"]
     assert "GetInfo: Type=Tracks" in to_p.read_text(encoding="utf-8")
+
+
+def test_prompts_resources_and_allowed_roots():
+    import os
+
+    pl = handle_rpc_request({"jsonrpc": "2.0", "id": 10, "method": "prompts/list"})
+    assert len(pl["result"]["prompts"]) >= 2
+    pg = handle_rpc_request({"jsonrpc": "2.0", "id": 11, "method": "prompts/get", "params": {"name": "master_podcast", "arguments": {"input_path": "raw.wav", "output_path": "out.mp3"}}})
+    assert "loudnorm" in pg["result"]["messages"][0]["content"]["text"]
+
+    rl = handle_rpc_request({"jsonrpc": "2.0", "id": 12, "method": "resources/list"})
+    assert rl["result"]["resources"][0]["uri"] == "audacity://effects"
+    rr = handle_rpc_request({"jsonrpc": "2.0", "id": 13, "method": "resources/read", "params": {"uri": "audacity://effects"}})
+    assert "noise_reduce" in rr["result"]["contents"][0]["text"]
+
+    old = os.environ.get("AUDACITY_MCP_ALLOWED_ROOTS")
+    try:
+        os.environ["AUDACITY_MCP_ALLOWED_ROOTS"] = "/tmp/audacity_allowed_only"
+        blocked = handle_rpc_request({"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": {"name": "audacity_track", "arguments": {"action": "probe", "params": {"input_path": "/etc/passwd"}}}})
+        assert blocked["result"]["isError"] is True
+        assert "PermissionError" in blocked["result"]["content"][0]["text"]
+    finally:
+        if old is None:
+            os.environ.pop("AUDACITY_MCP_ALLOWED_ROOTS", None)
+        else:
+            os.environ["AUDACITY_MCP_ALLOWED_ROOTS"] = old

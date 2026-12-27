@@ -1,12 +1,27 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger("audacity_mcp")
+
+
+def _check_allowed_path(path: str) -> Path:
+    resolved = Path(path).expanduser().resolve()
+    roots_raw = os.environ.get("AUDACITY_MCP_ALLOWED_ROOTS", "").strip()
+    if not roots_raw:
+        return resolved
+    roots = [Path(r).expanduser().resolve() for r in roots_raw.split(os.pathsep) if r.strip()]
+    for root in roots:
+        if resolved == root or root in resolved.parents:
+            return resolved
+    raise PermissionError(f"Path '{resolved}' is outside AUDACITY_MCP_ALLOWED_ROOTS")
 
 
 def _tool(name: str, description: str, properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -86,8 +101,15 @@ def _default_pipe_paths() -> tuple[str, str]:
     )
 
 
+def _resolve_bin(name: str) -> str | None:
+    override = os.environ.get(f"AUDACITY_MCP_{name.upper()}")
+    if override:
+        return override if Path(override).exists() or shutil.which(override) else None
+    return shutil.which(name)
+
+
 def _require_bin(name: str) -> str:
-    path = shutil.which(name)
+    path = _resolve_bin(name)
     if not path:
         raise RuntimeError(f"Required binary '{name}' not found in PATH")
     return path
@@ -101,7 +123,7 @@ def _run_cmd(cmd: list[str], timeout: int = 300) -> str:
 
 
 def _probe_audio(file_path: str) -> dict[str, Any]:
-    p = Path(file_path)
+    p = _check_allowed_path(file_path)
     if not p.is_file():
         raise FileNotFoundError(f"Audio file not found: {file_path}")
     ffprobe = _require_bin("ffprobe")
@@ -161,7 +183,7 @@ def _handle_track(action: str, params: dict[str, Any]) -> dict[str, Any]:
     ffmpeg = _require_bin("ffmpeg")
 
     if action == "generate_tone":
-        out = params["output_path"]
+        out = str(_check_allowed_path(params["output_path"]))
         freq = float(params.get("frequency", 440.0))
         dur = float(params.get("duration", 2.0))
         sr = int(params.get("sample_rate", 44100))
@@ -170,7 +192,7 @@ def _handle_track(action: str, params: dict[str, Any]) -> dict[str, Any]:
         return {"output_path": out, "frequency": freq, "duration": dur, "sample_rate": sr}
 
     if action == "generate_silence":
-        out = params["output_path"]
+        out = str(_check_allowed_path(params["output_path"]))
         dur = float(params.get("duration", 2.0))
         sr = int(params.get("sample_rate", 44100))
         ch = int(params.get("channels", 2))
@@ -180,7 +202,7 @@ def _handle_track(action: str, params: dict[str, Any]) -> dict[str, Any]:
         return {"output_path": out, "duration": dur, "sample_rate": sr, "channels": ch}
 
     if action == "trim":
-        inp, out = params["input_path"], params["output_path"]
+        inp, out = str(_check_allowed_path(params["input_path"])), str(_check_allowed_path(params["output_path"]))
         start = float(params.get("start", 0.0))
         cmd = [ffmpeg, "-y", "-ss", str(start), "-i", inp]
         if "end" in params:
@@ -249,8 +271,8 @@ def _handle_track(action: str, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_effect(action: str, params: dict[str, Any]) -> dict[str, Any]:
-    inp = params["input_path"]
-    out = params["output_path"]
+    inp = str(_check_allowed_path(params["input_path"]))
+    out = str(_check_allowed_path(params["output_path"]))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     ffmpeg = _require_bin("ffmpeg")
 
@@ -337,8 +359,8 @@ def _handle_effect(action: str, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_export(action: str, params: dict[str, Any]) -> dict[str, Any]:
-    inp = params["input_path"]
-    out = params["output_path"]
+    inp = str(_check_allowed_path(params["input_path"]))
+    out = str(_check_allowed_path(params["output_path"]))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     ffmpeg = _require_bin("ffmpeg")
 
@@ -372,10 +394,10 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> Any:
     if name == "audacity_status":
         to_p, from_p = _default_pipe_paths()
         return {
-            "audacity": shutil.which("audacity"),
-            "ffmpeg": shutil.which("ffmpeg"),
-            "ffprobe": shutil.which("ffprobe"),
-            "sox": shutil.which("sox"),
+            "audacity": _resolve_bin("audacity"),
+            "ffmpeg": _resolve_bin("ffmpeg"),
+            "ffprobe": _resolve_bin("ffprobe"),
+            "sox": _resolve_bin("sox"),
             "mod_script_pipe": {
                 "to_pipe": to_p,
                 "from_pipe": from_p,
@@ -413,6 +435,32 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> Any:
     raise ValueError(f"Unknown tool: {name}")
 
 
+PROMPTS: list[dict[str, Any]] = [
+    {
+        "name": "master_podcast",
+        "description": "Clean voice recording with noise reduction, compression, -14 LUFS loudness normalization, and MP3 export",
+        "arguments": [
+            {"name": "input_path", "description": "Input raw audio file", "required": True},
+            {"name": "output_path", "description": "Final mastered .mp3 path", "required": True},
+        ],
+    },
+    {
+        "name": "clean_voice_recording",
+        "description": "Denoise, EQ, and normalize a vocal track in one audacity_batch call",
+        "arguments": [{"name": "input_path", "description": "Input vocal file", "required": True}],
+    },
+]
+
+RESOURCES: list[dict[str, Any]] = [
+    {
+        "uri": "audacity://effects",
+        "name": "Audacity MCP DSP & Export Reference",
+        "description": "Supported headless DSP effects, track ops, and export formats",
+        "mimeType": "application/json",
+    }
+]
+
+
 def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
     req_id = req.get("id")
     method = req.get("method")
@@ -424,12 +472,40 @@ def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
             "id": req_id,
             "result": {
                 "protocolVersion": "2024-11-05",
-                "capabilities": {"tools": {}},
+                "capabilities": {"tools": {}, "prompts": {}, "resources": {}},
                 "serverInfo": {"name": "audacity-mcp", "version": "0.1.0"},
             },
         }
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": PROMPTS}}
+    if method == "prompts/get":
+        params = req.get("params", {})
+        pname = str(params.get("name") or "")
+        pargs = params.get("arguments") or {}
+        if pname == "master_podcast":
+            msg = (
+                f"Use audacity_batch on {pargs.get('input_path', 'raw.wav')}: "
+                f"noise_reduce -> compress -> loudnorm (-14 LUFS) -> export_mp3 to {pargs.get('output_path', 'podcast.mp3')}."
+            )
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"messages": [{"role": "user", "content": {"type": "text", "text": msg}}]}}
+        if pname == "clean_voice_recording":
+            msg = f"Use audacity_batch on {pargs.get('input_path', 'voice.wav')}: noise_reduce -> eq (presence boost) -> normalize."
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"messages": [{"role": "user", "content": {"type": "text", "text": msg}}]}}
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown prompt: {pname}"}}
+    if method == "resources/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": RESOURCES}}
+    if method == "resources/read":
+        uri = str((req.get("params") or {}).get("uri") or "")
+        if uri == "audacity://effects":
+            payload = {
+                "track_actions": ["probe", "trim", "concat", "mix", "split_channels", "generate_tone", "generate_silence", "convert"],
+                "effects": ["normalize", "loudnorm", "amplify", "fade", "noise_reduce", "eq", "compress", "tempo_pitch", "reverb", "reverse"],
+                "exports": ["export_mp3", "export_wav", "export_flac", "export_ogg", "extract_audio"],
+            }
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(payload, indent=2)}]}}
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown resource: {uri}"}}
     if method == "tools/call":
         params = req.get("params", {})
         name = params.get("name", "")
@@ -442,6 +518,7 @@ def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
                 "result": {"content": [{"type": "text", "text": json.dumps(result, indent=2)}]},
             }
         except Exception as exc:
+            logger.exception("Tool call failed: %s", name)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -454,6 +531,13 @@ def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def main() -> None:
+    level_name = os.environ.get("LOG_LEVEL", "WARNING").upper()
+    if "--log-level" in sys.argv:
+        idx = sys.argv.index("--log-level")
+        if idx + 1 < len(sys.argv):
+            level_name = sys.argv[idx + 1].upper()
+    logging.basicConfig(stream=sys.stderr, level=getattr(logging, level_name, logging.WARNING), format="%(levelname)s:%(name)s:%(message)s")
+    logger.info("Starting audacity-mcp stdio server")
     for line in sys.stdin:
         raw = line.strip()
         if not raw:
