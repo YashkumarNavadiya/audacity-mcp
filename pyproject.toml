@@ -24,5 +24,10 @@ dependencies = []
 audacity-studio-mcp = "audacity_mcp.server:main"
 audacity-mcp = "audacity_mcp.server:main"
 
+[project.urls]
+Homepage = "https://mcprush.com/yashkumarnavadiya/audacity-mcp"
+Repository = "https://github.com/YashkumarNavadiya/audacity-mcp"
+Issues = "https://github.com/YashkumarNavadiya/audacity-mcp/issues"
+
 [tool.setuptools.packages.find]
 where = ["src"]
