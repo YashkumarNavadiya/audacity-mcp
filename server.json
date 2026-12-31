@@ -15,7 +15,15 @@
       "version": "0.1.0",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "AUDACITY_MCP_ALLOWED_ROOTS",
+          "description": "Optional path-separated list of allowed root directories for audio file access",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
     }
   ]
 }

@@ -24,69 +24,84 @@ def _check_allowed_path(path: str) -> Path:
     raise PermissionError(f"Path '{resolved}' is outside AUDACITY_MCP_ALLOWED_ROOTS")
 
 
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
-    schema: dict[str, Any] = {"type": "object", "properties": properties}
-    if required:
-        schema["required"] = required
-    return {"name": name, "description": description, "inputSchema": schema}
-
-
 TOOLS: list[dict[str, Any]] = [
-    _tool("audacity_status", "Check audacity GUI, mod-script-pipe, ffmpeg, ffprobe, and sox availability", {}),
-    _tool(
-        "audacity_pipe",
-        "Send raw Audacity mod-script-pipe commands (e.g. 'GetInfo: Type=Tracks', 'Play:', 'Stop:')",
-        {
-            "commands": {"type": "array", "items": {"type": "string"}},
-            "to_pipe": {"type": "string", "description": "Optional override for write pipe path"},
-            "from_pipe": {"type": "string", "description": "Optional override for read pipe path"},
-        },
-        ["commands"],
-    ),
-    _tool(
-        "audacity_track",
-        "Audio track & file ops: probe, trim, concat, mix, split_channels, generate_tone, generate_silence, convert",
-        {
-            "action": {
-                "type": "string",
-                "enum": ["probe", "trim", "concat", "mix", "split_channels", "generate_tone", "generate_silence", "convert"],
+    {
+        "name": "audacity_status",
+        "description": "Check audacity GUI, mod-script-pipe, ffmpeg, ffprobe, and sox availability",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "audacity_pipe",
+        "description": "Send raw Audacity mod-script-pipe commands (e.g. 'GetInfo: Type=Tracks', 'Play:', 'Stop:')",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "commands": {"type": "array", "items": {"type": "string"}},
+                "to_pipe": {"type": "string", "description": "Optional override for write pipe path"},
+                "from_pipe": {"type": "string", "description": "Optional override for read pipe path"},
             },
-            "params": {"type": "object", "default": {}},
+            "required": ["commands"],
         },
-        ["action"],
-    ),
-    _tool(
-        "audacity_effect",
-        "Audio DSP & restoration: normalize, loudnorm, amplify, fade, noise_reduce, eq, compress, tempo_pitch, reverb, reverse",
-        {
-            "action": {
-                "type": "string",
-                "enum": ["normalize", "loudnorm", "amplify", "fade", "noise_reduce", "eq", "compress", "tempo_pitch", "reverb", "reverse"],
+    },
+    {
+        "name": "audacity_track",
+        "description": "Audio track & file ops: probe, trim, concat, mix, split_channels, generate_tone, generate_silence, convert",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["probe", "trim", "concat", "mix", "split_channels", "generate_tone", "generate_silence", "convert"],
+                },
+                "params": {"type": "object", "default": {}},
             },
-            "params": {"type": "object", "default": {}},
+            "required": ["action"],
         },
-        ["action"],
-    ),
-    _tool(
-        "audacity_export",
-        "Export/transcode audio: export_mp3, export_wav, export_flac, export_ogg, extract_audio",
-        {
-            "action": {"type": "string", "enum": ["export_mp3", "export_wav", "export_flac", "export_ogg", "extract_audio"]},
-            "params": {"type": "object", "default": {}},
+    },
+    {
+        "name": "audacity_effect",
+        "description": "Audio DSP & restoration: normalize, loudnorm, amplify, fade, noise_reduce, eq, compress, tempo_pitch, reverb, reverse",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["normalize", "loudnorm", "amplify", "fade", "noise_reduce", "eq", "compress", "tempo_pitch", "reverb", "reverse"],
+                },
+                "params": {"type": "object", "default": {}},
+            },
+            "required": ["action"],
         },
-        ["action"],
-    ),
-    _tool(
-        "audacity_batch",
-        "Execute multiple audacity_pipe, audacity_track, audacity_effect, or audacity_export steps in one MCP call",
-        {"steps": {"type": "array", "items": {"type": "object"}}},
-        ["steps"],
-    ),
-    _tool(
-        "audacity_launch_gui",
-        "Launch Audacity desktop GUI, optionally opening an audio or .aup3 file",
-        {"file_path": {"type": "string", "default": ""}},
-    ),
+    },
+    {
+        "name": "audacity_export",
+        "description": "Export/transcode audio: export_mp3, export_wav, export_flac, export_ogg, extract_audio",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["export_mp3", "export_wav", "export_flac", "export_ogg", "extract_audio"]},
+                "params": {"type": "object", "default": {}},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "audacity_batch",
+        "description": "Execute multiple audacity_pipe, audacity_track, audacity_effect, or audacity_export steps in one MCP call",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"steps": {"type": "array", "items": {"type": "object"}}},
+            "required": ["steps"],
+        },
+    },
+    {
+        "name": "audacity_launch_gui",
+        "description": "Launch Audacity desktop GUI, optionally opening an audio or .aup3 file",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"file_path": {"type": "string", "default": ""}},
+        },
+    },
 ]
 
 
