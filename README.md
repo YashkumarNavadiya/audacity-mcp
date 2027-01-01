@@ -2,99 +2,68 @@
 
 [![Audacity MCP server](https://mcprush.com/badge/audacity-mcp/card.svg)](https://mcprush.com/to/audacity-mcp?ref=badge)
 
-[![CI](https://github.com/YashkumarNavadiya/audacity-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/YashkumarNavadiya/audacity-mcp/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![PyPI](https://img.shields.io/pypi/v/audacity-studio-mcp.svg)](https://pypi.org/project/audacity-studio-mcp/) [![CI](https://github.com/YashkumarNavadiya/audacity-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/YashkumarNavadiya/audacity-mcp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![MCP Registry](https://img.shields.io/badge/MCP_Registry-Published-38bdf8.svg)](https://registry.modelcontextprotocol.io/)
 
-A token-efficient, zero-dependency **Model Context Protocol (MCP)** server for **Audacity**, supporting both live GUI control over `mod-script-pipe` and headless batch DSP/editing via `ffmpeg`, `ffprobe`, and `sox`.
+Token-efficient Model Context Protocol (MCP) server for Audacity (mod-script-pipe + headless FFmpeg/SoX audio engine)
 
 ## Highlights
-- **7 Compact Grouped Tools:** Covers live `mod-script-pipe` control, multi-track mixing/trimming, 10 DSP/restoration effects, multi-format export, batch macros, and Audacity GUI launch.
-- **MCP Prompts & Resources:** Exposes `audacity://effects` and workflow prompts (`master_podcast`, `clean_voice_recording`).
-- **Zero External Python Dependencies:** Pure Python 3.10+ standard library.
-- **Optional Directory Sandboxing:** Restrict file access with `AUDACITY_MCP_ALLOWED_ROOTS`.
 
-## Prerequisites
-- **Python 3.10+**
-- **`ffmpeg` & `ffprobe`** (required for headless track ops, DSP, and export)
-- **`sox`** (optional, used for `reverb`, pitch shifting, and peak normalization)
-- **Audacity with `mod-script-pipe`** (optional, only needed for live GUI control via `audacity_pipe`):
-  1. Open Audacity → **Edit → Preferences → Modules**.
-  2. Set **`mod-script-pipe`** to **Enabled**.
-  3. Restart Audacity.
+- **Zero runtime dependencies** — pure Python standard library (`urllib`, `json`, `subprocess`, `ssl`), minimal supply-chain footprint.
+- **Token-efficient output** — compact structured JSON responses designed to conserve LLM context.
+- **Dual transport** — `stdio` (default for desktop clients) and `--http` (Streamable HTTP on `127.0.0.1:8000/mcp`).
 
-## Installation & Quick Setup
+## Quickstart & Client Configuration
 
-### Option 1: Zero-Install with `uvx` (Recommended)
+### Claude Desktop / Cursor / VS Code (`uvx`)
+
 ```json
 {
   "mcpServers": {
     "audacity": {
       "command": "uvx",
-      "args": ["audacity-studio-mcp"]
-    }
-  }
-}
-```
-
-### Option 2: Install with `pip`
-```bash
-pip install audacity-studio-mcp
-```
-
-## Client Configuration Locations
-- **Claude Desktop (macOS):** `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Claude Desktop (Windows):** `%APPDATA%\Claude\claude_desktop_config.json`
-- **Claude Desktop (Linux):** `~/.config/Claude/claude_desktop_config.json`
-- **Cursor / VS Code:** `.cursor/mcp.json` or `.vscode/mcp.json`
-
-### Example with Environment Variables & Sandboxing
-```json
-{
-  "mcpServers": {
-    "audacity": {
-      "command": "audacity-mcp",
+      "args": [
+        "audacity-studio-mcp"
+      ],
       "env": {
-        "AUDACITY_MCP_ALLOWED_ROOTS": "/path/to/audio:/path/to/exports",
-        "LOG_LEVEL": "INFO"
+        "AUDACITY_MCP_ALLOWED_ROOTS": "your-audacity-mcp-allowed-roots"
       }
     }
   }
 }
 ```
 
+### CLI Usage (`pip` / `pipx`)
+
+```bash
+pip install audacity-studio-mcp
+audacity-studio-mcp           # stdio (default)
+audacity-studio-mcp --http    # Streamable HTTP on 127.0.0.1:8000/mcp
+```
+
+## Tools (7)
+
+| Tool | Description | Parameters |
+|---|---|---|
+| `audacity_status` | Check audacity GUI, mod-script-pipe, ffmpeg, ffprobe, and sox availability | — |
+| `audacity_pipe` | Send raw Audacity mod-script-pipe commands (e.g. 'GetInfo: Type=Tracks', 'Play:', 'Stop:') | `commands`*, `to_pipe`, `from_pipe` |
+| `audacity_track` | Audio track & file ops: probe, trim, concat, mix, split_channels, generate_tone, generate_silence, convert | `action`*, `params` |
+| `audacity_effect` | Audio DSP & restoration: normalize, loudnorm, amplify, fade, noise_reduce, eq, compress, tempo_pitch, reverb, reverse | `action`*, `params` |
+| `audacity_export` | Export/transcode audio: export_mp3, export_wav, export_flac, export_ogg, extract_audio | `action`*, `params` |
+| `audacity_batch` | Execute multiple audacity_pipe, audacity_track, audacity_effect, or audacity_export steps in one MCP call | `steps`* |
+| `audacity_launch_gui` | Launch Audacity desktop GUI, optionally opening an audio or .aup3 file | `file_path` |
+
+*Parameters marked with `*` are required.*
+
 ## Environment Variables
-| Variable | Description |
-| :--- | :--- |
-| `AUDACITY_MCP_ALLOWED_ROOTS` | Optional `:` (or `;` on Windows) separated list of allowed directories |
-| `AUDACITY_MCP_AUDACITY` | Custom path to `audacity` GUI binary |
-| `AUDACITY_MCP_FFMPEG` | Custom path to `ffmpeg` binary |
-| `AUDACITY_MCP_FFPROBE` | Custom path to `ffprobe` binary |
-| `AUDACITY_MCP_SOX` | Custom path to `sox` binary |
-| `LOG_LEVEL` | Diagnostic logging to `stderr` (`DEBUG`, `INFO`, `WARNING`) |
 
-## Tools (7 Compact Grouped Tools)
-- `audacity_status`: Check `audacity`, `mod-script-pipe`, `ffmpeg`, `ffprobe`, and `sox` availability.
-- `audacity_pipe`: Send raw Audacity scripting commands (`GetInfo: Type=Tracks`, `Play:`, `Stop:`, `Do:`, etc.) over `mod-script-pipe`.
-- `audacity_track`: `probe`, `trim`, `concat`, `mix`, `split_channels`, `generate_tone`, `generate_silence`, `convert`.
-- `audacity_effect`: `normalize`, `loudnorm`, `amplify`, `fade`, `noise_reduce`, `eq`, `compress`, `tempo_pitch`, `reverb`, `reverse`.
-- `audacity_export`: `export_mp3`, `export_wav`, `export_flac`, `export_ogg`, `extract_audio`.
-- `audacity_batch`: Run multiple track, effect, export, or pipe operations in a single MCP call.
-- `audacity_launch_gui`: Launch the Audacity desktop GUI, optionally opening an audio or `.aup3` file.
+| Variable | Required | Secret | Description |
+|---|---|---|---|
+| `AUDACITY_MCP_ALLOWED_ROOTS` | No | No | Optional path-separated list of allowed root directories for audio file access |
 
-## Example Prompts
-- *"Master `~/Audio/podcast_raw.wav`: reduce background noise, compress dynamics, normalize to -14 LUFS, and export as 192k MP3."*
-- *"Generate a 5-second 440Hz test tone, apply a 0.5s fade-in and fade-out, and probe the output."*
+## Security & License
 
-## Troubleshooting
-- If `audacity_pipe` reports pipes not found, verify Audacity is running and `mod-script-pipe` is enabled in **Preferences → Modules**.
-- Logs go to `stderr` (`LOG_LEVEL=DEBUG` or `--log-level DEBUG`) so `stdout` stays strictly valid JSON-RPC.
-
-## License
-MIT — see [LICENSE](LICENSE).
-
----
-
-*Independent community MCP server; not affiliated with Muse Group or Audacity.*
+- Scanned with `bandit` and tested with `pytest` on every commit via GitHub Actions CI.
+- Dependabot vulnerability alerts and automated security updates enabled.
+- **License:** MIT — see [LICENSE](LICENSE).
 
 <!-- mcp-name: io.github.YashkumarNavadiya/audacity-mcp -->
